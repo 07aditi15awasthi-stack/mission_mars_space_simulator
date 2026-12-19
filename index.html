@@ -1,0 +1,1075 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MISSION MARS – Space Mission Commander Console</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;700;900&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        space: {
+                            950: '#04060a',
+                            900: '#090d16',
+                            800: '#111726',
+                            700: '#1a2238',
+                        },
+                        mars: {
+                            500: '#ff4500',
+                            600: '#e63946',
+                            700: '#c02633',
+                        },
+                        amber: {
+                            500: '#f4a261',
+                            400: '#e9c46a',
+                        },
+                        hud: {
+                            cyan: '#00f2fe',
+                            green: '#2ecc71',
+                            red: '#ff2a2a',
+                        }
+                    },
+                    fontFamily: {
+                        orbitron: ['Orbitron', 'sans-serif'],
+                        rajdhani: ['Rajdhani', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            background-color: #04060a;
+            color: #e2e8f0;
+            font-family: 'Rajdhani', sans-serif;
+            overflow-x: hidden;
+        }
+
+        h1, h2, h3, h4, .font-hud {
+            font-family: 'Orbitron', sans-serif;
+        }
+
+        /* HUD Glassmorphism panels */
+        .hud-panel {
+            background: rgba(9, 13, 22, 0.75);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 69, 0, 0.25);
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.5);
+        }
+
+        .hud-card {
+            background: rgba(17, 23, 38, 0.6);
+            border: 1px solid rgba(244, 162, 97, 0.2);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .hud-card:hover {
+            border-color: rgba(255, 69, 0, 0.6);
+            box-shadow: 0 0 20px rgba(255, 69, 0, 0.25);
+            transform: translateY(-3px);
+        }
+
+        .hud-card.active-selection {
+            border-color: #ff4500;
+            background: rgba(255, 69, 0, 0.15);
+            box-shadow: 0 0 25px rgba(255, 69, 0, 0.4);
+        }
+
+        /* Sci-Fi Grid Overlay & Animations */
+        .bg-grid-pattern {
+            background-image: linear-gradient(to right, rgba(255, 69, 0, 0.05) 1px, transparent 1px),
+                              linear-gradient(to bottom, rgba(255, 69, 0, 0.05) 1px, transparent 1px);
+            background-size: 40px 40px;
+        }
+
+        .glow-text-mars {
+            text-shadow: 0 0 15px rgba(255, 69, 0, 0.7), 0 0 30px rgba(230, 57, 70, 0.4);
+        }
+
+        .glow-border {
+            box-shadow: 0 0 15px rgba(255, 69, 0, 0.3);
+        }
+
+        /* Radar scan effect */
+        .radar-sweep {
+            position: relative;
+            overflow: hidden;
+        }
+        .radar-sweep::after {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: linear-gradient(180deg, rgba(255, 69, 0, 0.15) 0%, transparent 100%);
+            animation: scan 4s linear infinite;
+            pointer-events: none;
+        }
+
+        @keyframes scan {
+            0% { transform: translateY(-100%); }
+            100% { transform: translateY(100%); }
+        }
+
+        /* Scanline Overlay */
+        .scanlines {
+            background: linear-gradient(
+                rgba(18, 16, 16, 0) 50%, 
+                rgba(0, 0, 0, 0.25) 50%
+            );
+            background-size: 100% 4px;
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #04060a;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #e63946;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #ff4500;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between relative bg-grid-pattern selection:bg-mars-500 selection:text-white">
+
+    <!-- Ambient Space Lighting -->
+    <div class="fixed top-0 left-1/2 -translate-x-1/2 w-[800px] h-[400px] bg-mars-500/10 rounded-full blur-[140px] pointer-events-none -z-10"></div>
+    <div class="fixed bottom-0 right-0 w-[600px] h-[500px] bg-amber-500/10 rounded-full blur-[150px] pointer-events-none -z-10"></div>
+
+    <!-- HUD Control Navigation Bar -->
+    <header class="sticky top-0 z-50 hud-panel border-b border-mars-500/30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-20">
+                
+                <!-- Mission Brand Identifier -->
+                <div class="flex items-center space-x-3 cursor-pointer" onclick="scrollToSec('briefing')">
+                    <div class="w-10 h-10 rounded-lg bg-gradient-to-tr from-mars-600 to-amber-500 flex items-center justify-center shadow-lg shadow-mars-500/30">
+                        <i class="fa-solid fa-shuttle-space text-white text-xl"></i>
+                    </div>
+                    <div>
+                        <span class="text-xl font-black font-hud tracking-wider text-white">MISSION <span class="text-mars-500">MARS</span></span>
+                        <span class="block text-[10px] text-amber-400 font-mono tracking-widest uppercase">COMMANDER CONSOLE v2.4</span>
+                    </div>
+                </div>
+
+                <!-- Desktop Telemetry Links -->
+                <nav class="hidden lg:flex space-x-1 text-xs font-hud tracking-wider uppercase">
+                    <button onclick="scrollToSec('briefing')" class="nav-btn px-3 py-2 rounded text-gray-300 hover:text-mars-500 hover:bg-white/5 transition-all">Briefing</button>
+                    <button onclick="scrollToSec('crew')" class="nav-btn px-3 py-2 rounded text-gray-300 hover:text-mars-500 hover:bg-white/5 transition-all">Crew</button>
+                    <button onclick="scrollToSec('hangar')" class="nav-btn px-3 py-2 rounded text-gray-300 hover:text-mars-500 hover:bg-white/5 transition-all">Spacecraft</button>
+                    <button onclick="scrollToSec('resources')" class="nav-btn px-3 py-2 rounded text-gray-300 hover:text-mars-500 hover:bg-white/5 transition-all">Resources</button>
+                    <button onclick="scrollToSec('challenges')" class="nav-btn px-3 py-2 rounded text-gray-300 hover:text-mars-500 hover:bg-white/5 transition-all">Tactical</button>
+                    <button onclick="scrollToSec('landing')" class="nav-btn px-3 py-2 rounded text-gray-300 hover:text-mars-500 hover:bg-white/5 transition-all">Descent</button>
+                </nav>
+
+                <!-- Live Readiness HUD Chip -->
+                <div class="hidden sm:flex items-center space-x-3 bg-space-900/90 border border-mars-500/40 px-4 py-2 rounded-xl">
+                    <div class="flex flex-col text-right">
+                        <span class="text-[9px] text-gray-400 uppercase font-mono tracking-widest">Ship Readiness</span>
+                        <span id="nav-readiness-val" class="text-sm font-bold font-hud text-amber-400">45%</span>
+                    </div>
+                    <div class="w-8 h-8 rounded-full border-2 border-mars-500 flex items-center justify-center">
+                        <i class="fa-solid fa-gauge-high text-xs text-mars-500"></i>
+                    </div>
+                </div>
+
+                <!-- Mobile Menu Button -->
+                <button onclick="toggleMobileNav()" class="lg:hidden p-2 text-gray-300 hover:text-white">
+                    <i class="fa-solid fa-bars text-xl"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Mobile Drawer Links -->
+        <div id="mobile-nav" class="hidden lg:hidden hud-panel border-b border-mars-500/30 px-4 pt-2 pb-6 space-y-2 font-hud text-sm">
+            <button onclick="scrollToSec('briefing'); toggleMobileNav()" class="block w-full text-left px-4 py-2 rounded text-mars-500 hover:bg-white/5">01. MISSION BRIEFING</button>
+            <button onclick="scrollToSec('crew'); toggleMobileNav()" class="block w-full text-left px-4 py-2 rounded text-gray-300 hover:bg-white/5">02. CREW SELECTION</button>
+            <button onclick="scrollToSec('hangar'); toggleMobileNav()" class="block w-full text-left px-4 py-2 rounded text-gray-300 hover:bg-white/5">03. SPACECRAFT HANGAR</button>
+            <button onclick="scrollToSec('resources'); toggleMobileNav()" class="block w-full text-left px-4 py-2 rounded text-gray-300 hover:bg-white/5">04. RESOURCE MATRIX</button>
+            <button onclick="scrollToSec('challenges'); toggleMobileNav()" class="block w-full text-left px-4 py-2 rounded text-gray-300 hover:bg-white/5">05. TACTICAL CHALLENGES</button>
+            <button onclick="scrollToSec('landing'); toggleMobileNav()" class="block w-full text-left px-4 py-2 rounded text-gray-300 hover:bg-white/5">06. DESCENT LANDING</button>
+        </div>
+    </header>
+
+    <main class="flex-grow">
+        <!-- 1. HOME / MISSION BRIEFING -->
+        <section id="briefing" class="relative pt-12 pb-24 md:pt-20 md:pb-32 overflow-hidden">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+                    
+                    <!-- Left Hero Intel -->
+                    <div class="lg:col-span-7 space-y-8 text-center lg:text-left">
+                        <div class="inline-flex items-center space-x-2 px-3 py-1.5 rounded-full hud-card border-mars-500/40 text-mars-500 text-xs font-mono tracking-widest uppercase">
+                            <span class="w-2 h-2 rounded-full bg-mars-500 animate-ping"></span>
+                            <span>ARES SYSTEM INSERTION COMMAND</span>
+                        </div>
+
+                        <h1 class="text-4xl sm:text-6xl lg:text-7xl font-black tracking-tight leading-none text-white">
+                            MISSION <br>
+                            <span class="bg-gradient-to-r from-mars-500 via-amber-500 to-amber-400 bg-clip-text text-transparent glow-text-mars font-hud">
+                                MARS COMMAND
+                            </span>
+                        </h1>
+
+                        <p class="text-xl text-amber-400/90 font-mono tracking-wider">
+                            Your Journey. Your Decisions. Your Mission.
+                        </p>
+
+                        <p class="text-base text-gray-300 max-w-2xl leading-relaxed">
+                            Welcome Commander. You are tasked with assembling an elite astronaut crew, configuring a deep-space expedition vessel, balancing survival telemetry, overcoming orbital anomalies, and executing a precision touchdown on the Red Planet.
+                        </p>
+
+                        <!-- Action Control Buttons -->
+                        <div class="flex flex-wrap justify-center lg:justify-start gap-4 pt-2">
+                            <button onclick="playSynthSound('click'); scrollToSec('crew')" class="px-8 py-4 rounded-xl font-hud font-bold bg-gradient-to-r from-mars-600 to-amber-500 hover:from-mars-500 hover:to-amber-400 text-white shadow-xl shadow-mars-600/30 transition-all transform hover:-translate-y-0.5 flex items-center space-x-3 tracking-wider">
+                                <span>INITIATE CREW SELECTION</span>
+                                <i class="fa-solid fa-chevron-right text-xs"></i>
+                            </button>
+                        </div>
+
+                        <!-- Real-time Mission Telemetry Specs -->
+                        <div class="grid grid-cols-3 gap-4 pt-8 border-t border-mars-500/20 font-mono">
+                            <div class="hud-card p-4 rounded-xl text-center">
+                                <span class="block text-2xl font-bold font-hud text-mars-500">225M km</span>
+                                <span class="text-[10px] text-gray-400 uppercase tracking-widest">Earth-Mars Distance</span>
+                            </div>
+                            <div class="hud-card p-4 rounded-xl text-center">
+                                <span class="block text-2xl font-bold font-hud text-amber-400">210 Days</span>
+                                <span class="text-[10px] text-gray-400 uppercase tracking-widest">Transit Duration</span>
+                            </div>
+                            <div class="hud-card p-4 rounded-xl text-center">
+                                <span class="block text-2xl font-bold font-hud text-hud-cyan">NOMINAL</span>
+                                <span class="text-[10px] text-gray-400 uppercase tracking-widest">Orbit Trajectory</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Right Graphic Orbital Globe -->
+                    <div class="lg:col-span-5 relative flex justify-center">
+                        <div class="w-full max-w-md aspect-square relative hud-panel rounded-full p-6 border-2 border-mars-500/40 radar-sweep flex flex-col items-center justify-center text-center">
+                            <div class="w-64 h-64 rounded-full bg-gradient-to-tr from-mars-700 via-mars-600 to-amber-500 shadow-2xl shadow-mars-600/50 flex items-center justify-center relative overflow-hidden">
+                                <!-- Simulated Crater textures -->
+                                <div class="absolute w-16 h-16 rounded-full bg-mars-700/60 top-8 left-10 blur-[1px]"></div>
+                                <div class="absolute w-24 h-24 rounded-full bg-mars-900/40 bottom-10 right-8 blur-[1px]"></div>
+                                <i class="fa-solid fa-satellite text-4xl text-white/40 animate-pulse"></i>
+                            </div>
+                            <div class="absolute bottom-6 font-mono text-xs text-amber-400 tracking-widest">
+                                TARGET: OLYMPUS MONS BASIN
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </section>
+
+        <!-- 2. CHOOSE YOUR CREW -->
+        <section id="crew" class="py-20 relative bg-space-900/60 border-t border-mars-500/20">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                
+                <div class="flex flex-col md:flex-row md:items-end justify-between mb-12">
+                    <div>
+                        <span class="text-xs font-mono font-bold text-mars-500 tracking-widest uppercase">PHASE 01: PERSONNEL</span>
+                        <h2 class="text-3xl sm:text-4xl font-black text-white font-hud mt-1">CHOOSE YOUR CREW</h2>
+                        <p class="text-gray-400 text-sm mt-2 max-w-xl">Recruit up to 3 specialist astronauts. Each member adds operational bonuses to mission stability and crisis resolutions.</p>
+                    </div>
+
+                    <!-- Selection Tracker HUD -->
+                    <div class="mt-6 md:mt-0 hud-card px-6 py-3 rounded-2xl border-mars-500/40 flex items-center space-x-4 font-mono">
+                        <div>
+                            <span class="block text-[10px] text-gray-400 uppercase tracking-widest">Crew Capacity</span>
+                            <span id="crew-counter" class="text-xl font-bold font-hud text-amber-400">0 / 3 SELECTED</span>
+                        </div>
+                        <div id="crew-badge" class="w-3 h-3 rounded-full bg-gray-600"></div>
+                    </div>
+                </div>
+
+                <!-- Crew Profiles Grid -->
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6" id="crew-grid">
+                    <!-- Cards populated via JS -->
+                </div>
+            </div>
+        </section>
+
+        <!-- 3. BUILD YOUR SPACECRAFT -->
+        <section id="hangar" class="py-20 relative border-t border-mars-500/20">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                
+                <div class="text-center max-w-3xl mx-auto mb-16">
+                    <span class="text-xs font-mono font-bold text-mars-500 tracking-widest uppercase">PHASE 02: HARDWARE ENGINE</span>
+                    <h2 class="text-3xl sm:text-4xl font-black text-white font-hud mt-1">SPACECRAFT HANGAR CONFIGURATOR</h2>
+                    <p class="text-gray-400 text-sm mt-2">Select mission-critical modules to maximize system output and optimize your Spacecraft Readiness Score.</p>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+                    <!-- Module Selection Controls -->
+                    <div class="lg:col-span-8 space-y-8" id="hangar-options">
+                        <!-- Rendered via JS -->
+                    </div>
+
+                    <!-- Live Hardware Specs HUD Card -->
+                    <div class="lg:col-span-4 sticky top-28">
+                        <div class="hud-panel p-6 rounded-2xl border-2 border-mars-500/40 space-y-6">
+                            <h3 class="text-lg font-bold font-hud text-white border-b border-mars-500/20 pb-3 flex items-center justify-between">
+                                <span>SHIP TELEMETRY</span>
+                                <i class="fa-solid fa-microchip text-mars-500"></i>
+                            </h3>
+
+                            <!-- Readiness Gauge Ring -->
+                            <div class="flex flex-col items-center justify-center py-4">
+                                <div class="relative w-36 h-36 flex items-center justify-center">
+                                    <svg class="w-full h-full -rotate-90" viewBox="0 0 36 36">
+                                        <path class="text-space-900 stroke-current" stroke-width="3.5" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+                                        <path id="readiness-svg-path" class="text-mars-500 stroke-current transition-all duration-500" stroke-dasharray="0, 100" stroke-width="3.5" stroke-linecap="round" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+                                    </svg>
+                                    <div class="absolute flex flex-col items-center">
+                                        <span id="readiness-score-text" class="text-3xl font-black font-hud text-white">0%</span>
+                                        <span class="text-[9px] font-mono text-gray-400 uppercase tracking-wider">Readiness</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Hardware Metrics Breakdown -->
+                            <div class="space-y-3 font-mono text-xs">
+                                <div>
+                                    <div class="flex justify-between text-gray-300 mb-1">
+                                        <span>Engine Power / Velocity</span>
+                                        <span id="stat-engine-val" class="text-amber-400">0 MW</span>
+                                    </div>
+                                    <div class="w-full h-1.5 bg-space-900 rounded-full overflow-hidden">
+                                        <div id="bar-engine" class="h-full bg-amber-400 transition-all duration-300" style="width: 0%;"></div>
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <div class="flex justify-between text-gray-300 mb-1">
+                                        <span>Energy Matrix Stability</span>
+                                        <span id="stat-fuel-val" class="text-hud-cyan">0 TJ</span>
+                                    </div>
+                                    <div class="w-full h-1.5 bg-space-900 rounded-full overflow-hidden">
+                                        <div id="bar-fuel" class="h-full bg-hud-cyan transition-all duration-300" style="width: 0%;"></div>
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <div class="flex justify-between text-gray-300 mb-1">
+                                        <span>Descent Shielding Index</span>
+                                        <span id="stat-landing-val" class="text-mars-500">0 SHLD</span>
+                                    </div>
+                                    <div class="w-full h-1.5 bg-space-900 rounded-full overflow-hidden">
+                                        <div id="bar-landing" class="h-full bg-mars-500 transition-all duration-300" style="width: 0%;"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </section>
+
+        <!-- 4. MANAGE YOUR RESOURCES -->
+        <section id="resources" class="py-20 relative bg-space-900/60 border-t border-mars-500/20">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                
+                <div class="text-center max-w-3xl mx-auto mb-16">
+                    <span class="text-xs font-mono font-bold text-mars-500 tracking-widest uppercase">PHASE 03: SURVIVAL TELEMETRY</span>
+                    <h2 class="text-3xl sm:text-4xl font-black text-white font-hud mt-1">RESOURCE CONTROL MATRIX</h2>
+                    <p class="text-gray-400 text-sm mt-2">Maintain ship consumables within nominal ranges. Values are strictly bounded between 0% and 100%.</p>
+                </div>
+
+                <!-- 4 Interactive Resource Meters Grid -->
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6" id="resources-grid">
+                    <!-- Rendered via JS -->
+                </div>
+
+            </div>
+        </section>
+
+        <!-- 5. MISSION CHALLENGES -->
+        <section id="challenges" class="py-20 relative border-t border-mars-500/20">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                
+                <div class="text-center max-w-3xl mx-auto mb-16">
+                    <span class="text-xs font-mono font-bold text-mars-500 tracking-widest uppercase">PHASE 04: ANOMALIES & CRISIS</span>
+                    <h2 class="text-3xl sm:text-4xl font-black text-white font-hud mt-1">TACTICAL MISSION CHALLENGES</h2>
+                    <p class="text-gray-400 text-sm mt-2">Evaluate dynamic orbital hazards. Each decision carries immediate consequences for resources and mission status.</p>
+                </div>
+
+                <!-- Scenarios Container -->
+                <div class="space-y-8" id="scenarios-container">
+                    <!-- Rendered via JS -->
+                </div>
+
+            </div>
+        </section>
+
+        <!-- 6. MARS LANDING SIMULATOR -->
+        <section id="landing" class="py-20 relative bg-space-900/80 border-t border-mars-500/20">
+            <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+                
+                <div class="text-center max-w-3xl mx-auto mb-12">
+                    <span class="text-xs font-mono font-bold text-mars-500 tracking-widest uppercase">PHASE 05: FINAL DESCENT</span>
+                    <h2 class="text-3xl sm:text-4xl font-black text-white font-hud mt-1">MARS TOUCHDOWN SIMULATOR</h2>
+                    <p class="text-gray-400 text-sm mt-2">Configure entry trajectory and retro-burn sequence to land safely on Mars surface.</p>
+                </div>
+
+                <div class="hud-panel p-6 sm:p-10 rounded-3xl border-2 border-mars-500/40 relative overflow-hidden">
+                    
+                    <!-- Landing Options View -->
+                    <div id="landing-prep-view" class="space-y-8">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                            
+                            <!-- Decision 1: Entry Angle -->
+                            <div class="space-y-3">
+                                <label class="block text-xs font-mono font-bold text-amber-400 uppercase tracking-wider">
+                                    01. ENTRY ANGLE TRAJECTORY (ALT: 50KM)
+                                </label>
+                                <select id="descent-angle" class="w-full bg-space-900 border border-mars-500/40 rounded-xl p-3 text-sm text-white focus:outline-none focus:border-mars-500 font-mono">
+                                    <option value="shallow">Shallow Angle (10°) - Risk skipping off atmosphere</option>
+                                    <option value="optimal" selected>Optimal Angle (12.5°) - Balanced deceleration</option>
+                                    <option value="steep">Steep Angle (16°) - Extreme thermal friction & structural stress</option>
+                                </select>
+                            </div>
+
+                            <!-- Decision 2: Retro-Burn Timing -->
+                            <div class="space-y-3">
+                                <label class="block text-xs font-mono font-bold text-amber-400 uppercase tracking-wider">
+                                    02. RETRO-THRUSTER BURN TIMING (ALT: 10KM)
+                                </label>
+                                <select id="descent-burn" class="w-full bg-space-900 border border-mars-500/40 rounded-xl p-3 text-sm text-white focus:outline-none focus:border-mars-500 font-mono">
+                                    <option value="early">Early Burn - High fuel consumption</option>
+                                    <option value="precision" selected>Precision Retro-Burn - Optimal altitude engine ignite</option>
+                                    <option value="late">Late Override Burn - Dangerous impact velocity</option>
+                                </select>
+                            </div>
+
+                        </div>
+
+                        <!-- Initiate Descent Button -->
+                        <div class="pt-4 text-center">
+                            <button onclick="executeDescentSequence()" class="px-10 py-5 rounded-2xl font-hud font-extrabold bg-gradient-to-r from-mars-600 via-mars-500 to-amber-500 hover:from-mars-500 hover:to-amber-400 text-white shadow-2xl shadow-mars-600/40 text-lg tracking-wider transition-all transform hover:scale-105">
+                                <i class="fa-solid fa-rocket mr-2 animate-bounce"></i> EXECUTE DESCENT SEQUENCE
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Live Landing Telemetry Animation Screen -->
+                    <div id="landing-anim-view" class="hidden text-center py-12 space-y-6">
+                        <div class="w-24 h-24 mx-auto rounded-full border-4 border-dashed border-mars-500 animate-spin flex items-center justify-center">
+                            <i class="fa-solid fa-land-mine-on text-3xl text-amber-400"></i>
+                        </div>
+                        <h3 class="text-2xl font-bold font-hud text-white">DESCENT TELEMETRY ACTIVE</h3>
+                        
+                        <div class="max-w-xs mx-auto font-mono text-sm space-y-2 bg-space-900/90 p-4 rounded-xl border border-mars-500/30">
+                            <div class="flex justify-between"><span>ALTITUDE:</span> <span id="telemetry-alt" class="text-mars-500 font-bold">50,000 M</span></div>
+                            <div class="flex justify-between"><span>VELOCITY:</span> <span id="telemetry-vel" class="text-amber-400 font-bold">4,200 M/S</span></div>
+                            <div class="flex justify-between"><span>HEAT SHIELD:</span> <span id="telemetry-heat" class="text-hud-cyan font-bold">1,850 °C</span></div>
+                        </div>
+                    </div>
+
+                    <!-- Landing Result View -->
+                    <div id="landing-result-view" class="hidden text-center py-8 space-y-6">
+                        <div id="landing-icon-box" class="w-20 h-20 mx-auto rounded-full flex items-center justify-center text-3xl shadow-xl"></div>
+                        <h3 id="landing-result-title" class="text-3xl font-black font-hud"></h3>
+                        <p id="landing-result-desc" class="text-gray-300 max-w-lg mx-auto text-sm leading-relaxed"></p>
+
+                        <button onclick="scrollToSec('debrief')" class="px-8 py-3.5 rounded-xl font-hud font-bold bg-amber-500 text-space-950 hover:bg-amber-400 transition-all text-sm tracking-wider">
+                            VIEW FINAL MISSION DEBRIEF <i class="fa-solid fa-arrow-down ml-2"></i>
+                        </button>
+                    </div>
+
+                </div>
+
+            </div>
+        </section>
+
+        <!-- 7. FINAL MISSION REPORT -->
+        <section id="debrief" class="py-20 relative">
+            <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+                
+                <div class="text-center max-w-3xl mx-auto mb-12">
+                    <span class="text-xs font-mono font-bold text-mars-500 tracking-widest uppercase">COMMANDER DEBRIEFING</span>
+                    <h2 class="text-4xl font-black text-white font-hud mt-1">FINAL MISSION REPORT</h2>
+                </div>
+
+                <div class="hud-panel p-8 sm:p-12 rounded-3xl border-2 border-mars-500/40 shadow-2xl space-y-10">
+                    
+                    <!-- Main Score Summary -->
+                    <div class="text-center space-y-3">
+                        <span class="text-xs font-mono text-gray-400 uppercase tracking-widest">Total Performance Rating</span>
+                        <div id="final-mission-score" class="text-6xl font-black font-hud text-amber-400 glow-text-mars">0 PTS</div>
+                        <div id="final-status-badge" class="inline-block px-4 py-1.5 rounded-full text-xs font-hud font-bold uppercase tracking-wider"></div>
+                    </div>
+
+                    <!-- Breakdown Metrics -->
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 font-mono text-xs">
+                        <div class="hud-card p-4 rounded-xl text-center">
+                            <span class="block text-gray-400 mb-1">Selected Crew</span>
+                            <span id="debrief-crew-count" class="text-lg font-bold text-white font-hud">0 Members</span>
+                        </div>
+                        <div class="hud-card p-4 rounded-xl text-center">
+                            <span class="block text-gray-400 mb-1">Ship Readiness</span>
+                            <span id="debrief-ship-score" class="text-lg font-bold text-amber-400 font-hud">0%</span>
+                        </div>
+                        <div class="hud-card p-4 rounded-xl text-center">
+                            <span class="block text-gray-400 mb-1">Remaining Supplies</span>
+                            <span id="debrief-res-avg" class="text-lg font-bold text-hud-cyan font-hud">0%</span>
+                        </div>
+                    </div>
+
+                    <!-- Selected Roster Summary -->
+                    <div>
+                        <h4 class="text-xs font-mono font-bold text-mars-500 uppercase tracking-widest mb-3">COMMAND CREW ROSTER</h4>
+                        <div id="debrief-roster-list" class="grid grid-cols-1 sm:grid-cols-3 gap-3"></div>
+                    </div>
+
+                    <!-- Restart Experience Button -->
+                    <div class="pt-6 border-t border-mars-500/20 text-center">
+                        <button onclick="restartFullMission()" class="px-10 py-4 rounded-xl font-hud font-bold bg-gradient-to-r from-mars-600 to-amber-500 hover:from-mars-500 hover:to-amber-400 text-white shadow-xl shadow-mars-600/30 transition-all transform hover:scale-105 tracking-wider">
+                            <i class="fa-solid fa-arrows-rotate mr-2"></i> RESTART MARS EXPEDITION
+                        </button>
+                    </div>
+
+                </div>
+
+            </div>
+        </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="hud-panel border-t border-mars-500/20 py-8 font-mono text-xs text-gray-400">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center sm:flex sm:justify-between sm:items-center">
+            <p>© 2026 MISSION MARS COMMAND – Internship Project: <span class="text-amber-400">Thinking in HTML</span></p>
+            <div class="mt-4 sm:mt-0 flex justify-center space-x-6">
+                <span class="hover:text-mars-500 cursor-pointer" onclick="scrollToSec('briefing')">Briefing</span>
+                <span class="hover:text-mars-500 cursor-pointer" onclick="scrollToSec('crew')">Crew</span>
+                <span class="hover:text-mars-500 cursor-pointer" onclick="scrollToSec('hangar')">Hangar</span>
+                <span class="hover:text-mars-500 cursor-pointer" onclick="scrollToSec('landing')">Landing</span>
+            </div>
+        </div>
+    </footer>
+
+    <!-- JavaScript Application Controller -->
+    <script>
+        /* 1. SYNTHESIZED WEB AUDIO API SOUND GENERATOR */
+        function playSynthSound(type) {
+            try {
+                const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+
+                if (type === 'click') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(800, ctx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(400, ctx.currentTime + 0.05);
+                    gain.gain.setValueAtTime(0.1, ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.05);
+                    osc.start();
+                    osc.stop(ctx.currentTime + 0.05);
+                } else if (type === 'alert') {
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(300, ctx.currentTime);
+                    osc.frequency.setValueAtTime(600, ctx.currentTime + 0.1);
+                    gain.gain.setValueAtTime(0.15, ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.25);
+                    osc.start();
+                    osc.stop(ctx.currentTime + 0.25);
+                } else if (type === 'success') {
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(440, ctx.currentTime);
+                    osc.frequency.setValueAtTime(880, ctx.currentTime + 0.1);
+                    gain.gain.setValueAtTime(0.1, ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.3);
+                    osc.start();
+                    osc.stop(ctx.currentTime + 0.3);
+                }
+            } catch (e) {
+                // AudioContext not allowed without user gesture fallback
+            }
+        }
+
+        /* 2. GLOBAL STATE DATA */
+        const crewData = [
+            { id: 'c1', name: 'Commander Elena Vance', role: 'Flight Operations & Navigation', icon: 'fa-user-astronaut', piloting: 95, repair: 70, survival: 85, science: 60 },
+            { id: 'c2', name: 'Dr. Marcus Reyes', role: 'Astro-botany & Life Support', icon: 'fa-seedling', piloting: 40, repair: 75, survival: 95, science: 90 },
+            { id: 'c3', name: 'Maya Lin', role: 'Systems & Avionics Engineer', icon: 'fa-gears', piloting: 65, repair: 98, survival: 70, science: 80 },
+            { id: 'c4', name: 'Dr. Jaxson Cole', role: 'Mission Specialist & Geologist', icon: 'fa-microscope', piloting: 50, repair: 60, survival: 80, science: 98 }
+        ];
+
+        const hangarModules = {
+            engine: [
+                { id: 'e1', name: 'Ion Thruster Array', power: 45, desc: 'High fuel efficiency, low acceleration force.' },
+                { id: 'e2', name: 'Fusion Pulse Drive', power: 90, desc: 'Optimal velocity output for rapid transit.' },
+                { id: 'e3', name: 'Chemical Rocket Boosters', power: 65, desc: 'High thrust output, heavy fuel consumption.' }
+            ],
+            energy: [
+                { id: 'en1', name: 'Hydrogen Plasma Cell', capacity: 70, desc: 'Clean high-density fuel storage.' },
+                { id: 'en2', name: 'Solar Sail & Cryo-Tank', capacity: 55, desc: 'Auxiliary solar power harvesting.' },
+                { id: 'en3', name: 'Nuclear Thermal Matrix', capacity: 95, desc: 'Uninterrupted power output.' }
+            ],
+            landing: [
+                { id: 'l1', name: 'Retro-Rockets & Airbags', shield: 60, desc: 'Proven impact absorption gear.' },
+                { id: 'l2', name: 'Sky-crane Supersonic Chute', shield: 85, desc: 'Precision touchdown assembly.' },
+                { id: 'l3', name: 'Aerodynamic Thermal Shield', shield: 95, desc: 'Maximum friction heat protection.' }
+            ]
+        };
+
+        const scenarioData = [
+            {
+                id: 's1',
+                title: '01. Class-X Solar Radiation Flare',
+                desc: 'A massive solar flare is heading toward the ship during mid-transit.',
+                choices: [
+                    { text: 'Orient heat shields toward flare', effect: 'Shield absorbs radiation. Minimal fuel used.', res: { fuel: -5, power: 0 } },
+                    { text: 'Burn thrusters to alter trajectory', effect: 'Escapes main flare path, consumes significant fuel.', res: { fuel: -20, power: -5 } },
+                    { text: 'Route auxiliary power to energy deflection grid', effect: 'Deflects radiation, depletes energy reserves.', res: { fuel: 0, power: -25 } }
+                ]
+            },
+            {
+                id: 's2',
+                title: '02. Main Hull Micro-meteorite Breach',
+                desc: 'A high-velocity micro-meteorite punctures Module B, triggering an oxygen leak.',
+                choices: [
+                    { text: 'Seal bulkhead section immediately', effect: 'Stops leak quickly. Minor oxygen lost.', res: { o2: -10, food: 0 } },
+                    { text: 'Deploy automated nano-sealant patch', effect: 'Consumes power to deploy emergency patch.', res: { o2: -5, power: -15 } },
+                    { text: 'Manual EVA repairs by engineering crew', effect: 'Consumes oxygen during suit operation.', res: { o2: -15, food: -5 } }
+                ]
+            },
+            {
+                id: 's3',
+                title: '03. Primary AI Guidance Computer Failure',
+                desc: 'The primary navigation computer experiences a memory core crash.',
+                choices: [
+                    { text: 'Reboot main core & switch to backup HUD', effect: 'Consumes backup power grid.', res: { power: -20 } },
+                    { text: 'Pilot ship manually using flight controls', effect: 'Demands precision maneuvering fuel.', res: { fuel: -15 } },
+                    { text: 'Recalibrate navigation sensors', effect: 'Slight delay, minimal resource drain.', res: { power: -10 } }
+                ]
+            },
+            {
+                id: 's4',
+                title: '04. Orbital Mars Dust Storm',
+                desc: 'A planetary dust storm masks the target landing site with low visibility.',
+                choices: [
+                    { text: 'Delay descent and orbit until storm clears', effect: 'Consumes additional life support supplies.', res: { food: -15, o2: -10 } },
+                    { text: 'Engage thermal radar landing sensors', effect: 'Navigates storm using additional power.', res: { power: -20 } },
+                    { text: 'Adjust landing coordinates to clear plateau', effect: 'Burns additional trajectory fuel.', res: { fuel: -15 } }
+                ]
+            },
+            {
+                id: 's5',
+                title: '05. Thruster Calibration Drift',
+                desc: 'Descent thrusters show a 4% thrust asymmetry during final orbit entry.',
+                choices: [
+                    { text: 'Execute automated thruster purge', effect: 'Fixes calibration, purges minor fuel.', res: { fuel: -10 } },
+                    { text: 'Manual thruster compensation override', effect: 'Consumes power to balance controls.', res: { power: -15 } },
+                    { text: 'Proceed without changes', effect: 'Risky! May affect landing stability.', res: { fuel: 0 } }
+                ]
+            }
+        ];
+
+        // State Store
+        let selectedCrew = [];
+        let hangarSelections = { engine: null, energy: null, landing: null };
+        let resourceLevels = { o2: 85, fuel: 80, food: 90, power: 85 };
+        let scenarioChoices = {};
+
+        /* 3. NAVIGATION CONTROLLERS */
+        function scrollToSec(id) {
+            const el = document.getElementById(id);
+            if (el) el.scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function toggleMobileNav() {
+            document.getElementById('mobile-nav').classList.toggle('hidden');
+        }
+
+        /* 4. CREW SELECTION SYSTEM */
+        function renderCrew() {
+            const container = document.getElementById('crew-grid');
+            container.innerHTML = crewData.map(c => {
+                const isSelected = selectedCrew.includes(c.id);
+                return `
+                    <div onclick="toggleCrewSelection('${c.id}')" class="hud-card p-6 rounded-2xl cursor-pointer relative overflow-hidden ${isSelected ? 'active-selection' : ''}">
+                        <div class="flex items-center justify-between mb-4">
+                            <div class="w-12 h-12 rounded-xl bg-mars-500/20 text-mars-500 flex items-center justify-center text-xl border border-mars-500/40">
+                                <i class="fa-solid ${c.icon}"></i>
+                            </div>
+                            <span class="text-xs font-mono ${isSelected ? 'text-mars-500 font-bold' : 'text-gray-500'}">
+                                ${isSelected ? '<i class="fa-solid fa-circle-check"></i> SELECTED' : 'RECRUIT'}
+                            </span>
+                        </div>
+                        <h4 class="text-lg font-bold font-hud text-white mb-1">${c.name}</h4>
+                        <p class="text-xs text-amber-400 font-mono mb-4">${c.role}</p>
+
+                        <!-- Skill Ratings -->
+                        <div class="space-y-1.5 font-mono text-[11px] text-gray-300">
+                            <div class="flex justify-between"><span>Piloting:</span><span class="text-white">${c.piloting}%</span></div>
+                            <div class="flex justify-between"><span>Systems Repair:</span><span class="text-white">${c.repair}%</span></div>
+                            <div class="flex justify-between"><span>Scientific Output:</span><span class="text-white">${c.science}%</span></div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            updateCrewCounter();
+        }
+
+        function toggleCrewSelection(id) {
+            playSynthSound('click');
+            const idx = selectedCrew.indexOf(id);
+            if (idx > -1) {
+                selectedCrew.splice(idx, 1);
+            } else {
+                if (selectedCrew.length >= 3) {
+                    playSynthSound('alert');
+                    return;
+                }
+                selectedCrew.push(id);
+            }
+            renderCrew();
+        }
+
+        function updateCrewCounter() {
+            const countEl = document.getElementById('crew-counter');
+            const badgeEl = document.getElementById('crew-badge');
+            countEl.textContent = `${selectedCrew.length} / 3 SELECTED`;
+
+            if (selectedCrew.length === 3) {
+                badgeEl.className = 'w-3 h-3 rounded-full bg-emerald-500 animate-pulse';
+            } else {
+                badgeEl.className = 'w-3 h-3 rounded-full bg-amber-500';
+            }
+        }
+
+        /* 5. SPACECRAFT HANGAR CONFIGURATOR */
+        function renderHangar() {
+            const container = document.getElementById('hangar-options');
+            
+            const categories = [
+                { key: 'engine', label: '01. PROPULSION ENGINE UNIT', icon: 'fa-fire-flame-curved' },
+                { key: 'energy', label: '02. ENERGY & FUEL MATRIX', icon: 'fa-bolt' },
+                { key: 'landing', label: '03. MARS LANDING ASSEMBLY', icon: 'fa-shield-halved' }
+            ];
+
+            container.innerHTML = categories.map(cat => `
+                <div class="space-y-3">
+                    <h4 class="text-xs font-mono font-bold text-amber-400 uppercase tracking-widest flex items-center gap-2">
+                        <i class="fa-solid ${cat.icon}"></i> ${cat.label}
+                    </h4>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        ${hangarModules[cat.key].map(mod => {
+                            const isSel = hangarSelections[cat.key] === mod.id;
+                            return `
+                                <div onclick="selectModule('${cat.key}', '${mod.id}')" class="hud-card p-4 rounded-xl cursor-pointer ${isSel ? 'active-selection' : ''}">
+                                    <h5 class="text-sm font-bold font-hud text-white mb-1">${mod.name}</h5>
+                                    <p class="text-[11px] text-gray-400 leading-tight mb-3">${mod.desc}</p>
+                                    <span class="text-xs font-mono font-bold text-mars-500">
+                                        ${isSel ? '<i class="fa-solid fa-check"></i> INSTALLED' : 'SELECT MODULE'}
+                                    </span>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+                </div>
+            `).join('');
+
+            updateReadinessScore();
+        }
+
+        function selectModule(cat, id) {
+            playSynthSound('click');
+            hangarSelections[cat] = id;
+            renderHangar();
+        }
+
+        function updateReadinessScore() {
+            let total = 0;
+            let engVal = 0, fuelVal = 0, landVal = 0;
+
+            if (hangarSelections.engine) {
+                const m = hangarModules.engine.find(x => x.id === hangarSelections.engine);
+                engVal = m.power;
+                total += 33;
+            }
+            if (hangarSelections.energy) {
+                const m = hangarModules.energy.find(x => x.id === hangarSelections.energy);
+                fuelVal = m.capacity;
+                total += 33;
+            }
+            if (hangarSelections.landing) {
+                const m = hangarModules.landing.find(x => x.id === hangarSelections.landing);
+                landVal = m.shield;
+                total += 34;
+            }
+
+            document.getElementById('readiness-score-text').textContent = `${total}%`;
+            document.getElementById('nav-readiness-val').textContent = `${total}%`;
+            document.getElementById('readiness-svg-path').setAttribute('stroke-dasharray', `${total}, 100`);
+
+            document.getElementById('stat-engine-val').textContent = `${engVal * 10} MW`;
+            document.getElementById('bar-engine').style.width = `${engVal}%`;
+
+            document.getElementById('stat-fuel-val').textContent = `${fuelVal * 5} TJ`;
+            document.getElementById('bar-fuel').style.width = `${fuelVal}%`;
+
+            document.getElementById('stat-landing-val').textContent = `${landVal * 8} SHLD`;
+            document.getElementById('bar-landing').style.width = `${landVal}%`;
+        }
+
+        /* 6. RESOURCE CONTROL MATRIX */
+        function renderResources() {
+            const container = document.getElementById('resources-grid');
+            const resData = [
+                { key: 'o2', name: 'Oxygen O2 Reserves', icon: 'fa-wind', color: 'text-hud-cyan' },
+                { key: 'fuel', name: 'Transit Fuel Level', icon: 'fa-gas-pump', color: 'text-mars-500' },
+                { key: 'food', name: 'Food & Bio-Supplies', icon: 'fa-apple-whole', color: 'text-amber-400' },
+                { key: 'power', name: 'Auxiliary Power Grid', icon: 'fa-car-battery', color: 'text-emerald-400' }
+            ];
+
+            container.innerHTML = resData.map(r => {
+                const val = resourceLevels[r.key];
+                const isWarning = val < 25;
+                return `
+                    <div class="hud-card p-6 rounded-2xl flex flex-col justify-between">
+                        <div>
+                            <div class="flex items-center justify-between mb-4">
+                                <i class="fa-solid ${r.icon} ${r.color} text-2xl"></i>
+                                <span class="text-xs font-mono font-bold ${isWarning ? 'text-red-500 animate-pulse' : 'text-gray-400'}">
+                                    ${isWarning ? 'CRITICAL LOW' : 'NOMINAL'}
+                                </span>
+                            </div>
+                            <h4 class="text-sm font-bold font-hud text-white">${r.name}</h4>
+                            <div class="text-3xl font-black font-hud ${r.color} my-2">${val}%</div>
+                            
+                            <!-- Progress Bar -->
+                            <div class="w-full h-2 bg-space-900 rounded-full overflow-hidden border border-white/5 mb-6">
+                                <div class="h-full bg-current ${r.color} transition-all duration-300" style="width: ${val}%;"></div>
+                            </div>
+                        </div>
+
+                        <!-- Action Buttons -->
+                        <div class="grid grid-cols-2 gap-2 font-mono text-xs">
+                            <button onclick="adjustResource('${r.key}', -15)" class="py-2 rounded bg-space-900 hover:bg-white/10 text-gray-300 border border-white/10">
+                                -15% Use
+                            </button>
+                            <button onclick="adjustResource('${r.key}', 15)" class="py-2 rounded bg-space-900 hover:bg-white/10 text-gray-300 border border-white/10">
+                                +15% Refill
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function adjustResource(key, delta) {
+            playSynthSound('click');
+            let current = resourceLevels[key] + delta;
+            // Bound strictly between 0% and 100%
+            if (current < 0) current = 0;
+            if (current > 100) current = 100;
+            resourceLevels[key] = current;
+            renderResources();
+        }
+
+        /* 7. MISSION CHALLENGES SCENARIOS */
+        function renderScenarios() {
+            const container = document.getElementById('scenarios-container');
+            container.innerHTML = scenarioData.map((sc, idx) => {
+                const chosenIdx = scenarioChoices[sc.id];
+                return `
+                    <div class="hud-panel p-6 sm:p-8 rounded-2xl border border-mars-500/30 space-y-4">
+                        <div class="flex items-center justify-between">
+                            <h3 class="text-lg font-bold font-hud text-white">${sc.title}</h3>
+                            <span class="text-xs font-mono px-3 py-1 rounded-full ${chosenIdx !== undefined ? 'bg-emerald-500/20 text-emerald-400' : 'bg-amber-500/20 text-amber-400'}">
+                                ${chosenIdx !== undefined ? 'RESOLVED' : 'PENDING DECISION'}
+                            </span>
+                        </div>
+                        <p class="text-sm text-gray-300 leading-relaxed">${sc.desc}</p>
+
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
+                            ${sc.choices.map((ch, cIdx) => `
+                                <button onclick="makeScenarioChoice('${sc.id}', ${cIdx})" class="hud-card p-4 rounded-xl text-left text-xs font-mono space-y-2 ${chosenIdx === cIdx ? 'active-selection' : ''}">
+                                    <div class="font-bold text-white">${ch.text}</div>
+                                    <div class="text-gray-400 text-[11px]">${ch.effect}</div>
+                                </button>
+                            `).join('')}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function makeScenarioChoice(scId, choiceIdx) {
+            playSynthSound('click');
+            scenarioChoices[scId] = choiceIdx;
+            const scenario = scenarioData.find(s => s.id === scId);
+            const choice = scenario.choices[choiceIdx];
+
+            // Apply impacts to resources if specified
+            if (choice.res) {
+                for (let key in choice.res) {
+                    resourceLevels[key] = Math.max(0, Math.min(100, resourceLevels[key] + choice.res[key]));
+                }
+                renderResources();
+            }
+
+            renderScenarios();
+        }
+
+        /* 8. MARS LANDING SIMULATOR */
+        function executeDescentSequence() {
+            playSynthSound('success');
+            document.getElementById('landing-prep-view').classList.add('hidden');
+            document.getElementById('landing-anim-view').classList.remove('hidden');
+
+            let alt = 50000;
+            let vel = 4200;
+            const interval = setInterval(() => {
+                alt -= 10000;
+                vel -= 800;
+                if (alt < 0) alt = 0;
+                if (vel < 100) vel = 80;
+
+                document.getElementById('telemetry-alt').textContent = `${alt.toLocaleString()} M`;
+                document.getElementById('telemetry-vel').textContent = `${vel.toLocaleString()} M/S`;
+
+                if (alt === 0) {
+                    clearInterval(interval);
+                    showLandingResults();
+                }
+            }, 800);
+        }
+
+        function showLandingResults() {
+            document.getElementById('landing-anim-view').classList.add('hidden');
+            document.getElementById('landing-result-view').classList.remove('hidden');
+
+            const angle = document.getElementById('descent-angle').value;
+            const burn = document.getElementById('descent-burn').value;
+
+            const iconBox = document.getElementById('landing-icon-box');
+            const titleEl = document.getElementById('landing-result-title');
+            const descEl = document.getElementById('landing-result-desc');
+
+            if (angle === 'optimal' && burn === 'precision') {
+                playSynthSound('success');
+                iconBox.className = 'w-20 h-20 mx-auto rounded-full bg-emerald-500/20 text-emerald-400 border-2 border-emerald-500 flex items-center justify-center text-3xl shadow-xl';
+                iconBox.innerHTML = '<i class="fa-solid fa-circle-check"></i>';
+                titleEl.className = 'text-3xl font-black font-hud text-emerald-400';
+                titleEl.textContent = 'TOUCHDOWN SUCCESSFUL!';
+                descEl.textContent = 'Smooth entry trajectory and precision retro-burn achieved. Your spacecraft has landed intact in the Olympus Mons Basin!';
+            } else if (angle === 'steep' || burn === 'late') {
+                playSynthSound('alert');
+                iconBox.className = 'w-20 h-20 mx-auto rounded-full bg-rose-500/20 text-rose-400 border-2 border-rose-500 flex items-center justify-center text-3xl shadow-xl';
+                iconBox.innerHTML = '<i class="fa-solid fa-triangle-exclamation"></i>';
+                titleEl.className = 'text-3xl font-black font-hud text-rose-400';
+                titleEl.textContent = 'CRITICAL DESCENT DAMAGE!';
+                descEl.textContent = 'High thermal friction and late engine ignition caused severe landing gear damage upon impact.';
+            } else {
+                iconBox.className = 'w-20 h-20 mx-auto rounded-full bg-amber-500/20 text-amber-400 border-2 border-amber-500 flex items-center justify-center text-3xl shadow-xl';
+                iconBox.innerHTML = '<i class="fa-solid fa-triangle-exclamation"></i>';
+                titleEl.className = 'text-3xl font-black font-hud text-amber-400';
+                titleEl.textContent = 'ROUGH TOUCHDOWN';
+                descEl.textContent = 'Sub-optimal trajectory resulted in a rough landing, but life support systems remain functional.';
+            }
+
+            calculateFinalScore();
+        }
+
+        /* 9. FINAL DEBRIEF & SCORE CALCULATION */
+        function calculateFinalScore() {
+            let score = 0;
+
+            // Crew Score (Up to 300 pts)
+            score += selectedCrew.length * 100;
+
+            // Readiness Score (Up to 300 pts)
+            let readiness = 0;
+            if (hangarSelections.engine) readiness += 33;
+            if (hangarSelections.energy) readiness += 33;
+            if (hangarSelections.landing) readiness += 34;
+            score += Math.round(readiness * 3);
+
+            // Resource Average Score (Up to 200 pts)
+            const avgRes = (resourceLevels.o2 + resourceLevels.fuel + resourceLevels.food + resourceLevels.power) / 4;
+            score += Math.round(avgRes * 2);
+
+            // Scenarios Completed (Up to 200 pts)
+            score += Object.keys(scenarioChoices).length * 40;
+
+            document.getElementById('final-mission-score').textContent = `${score} PTS`;
+            document.getElementById('debrief-crew-count').textContent = `${selectedCrew.length} Members`;
+            document.getElementById('debrief-ship-score').textContent = `${readiness}%`;
+            document.getElementById('debrief-res-avg').textContent = `${Math.round(avgRes)}%`;
+
+            const badgeEl = document.getElementById('final-status-badge');
+            if (score >= 800) {
+                badgeEl.className = 'inline-block px-4 py-1.5 rounded-full text-xs font-hud font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-400 border border-emerald-500/40';
+                badgeEl.textContent = 'RANK: LEGENDARY SPACE COMMANDER';
+            } else if (score >= 500) {
+                badgeEl.className = 'inline-block px-4 py-1.5 rounded-full text-xs font-hud font-bold uppercase tracking-wider bg-amber-500/20 text-amber-400 border border-amber-500/40';
+                badgeEl.textContent = 'RANK: VETERAN PILOT';
+            } else {
+                badgeEl.className = 'inline-block px-4 py-1.5 rounded-full text-xs font-hud font-bold uppercase tracking-wider bg-rose-500/20 text-rose-400 border border-rose-500/40';
+                badgeEl.textContent = 'RANK: RE-TRAINING REQUIRED';
+            }
+
+            // Roster list summary
+            const rosterEl = document.getElementById('debrief-roster-list');
+            if (selectedCrew.length === 0) {
+                rosterEl.innerHTML = '<span class="text-xs text-gray-500 italic">No crew recruited.</span>';
+            } else {
+                rosterEl.innerHTML = selectedCrew.map(cId => {
+                    const c = crewData.find(x => x.id === cId);
+                    return `<div class="hud-card p-3 rounded-xl text-xs font-mono text-white font-bold text-center">${c.name}</div>`;
+                }).join('');
+            }
+        }
+
+        function restartFullMission() {
+            playSynthSound('click');
+            selectedCrew = [];
+            hangarSelections = { engine: null, energy: null, landing: null };
+            resourceLevels = { o2: 85, fuel: 80, food: 90, power: 85 };
+            scenarioChoices = {};
+
+            document.getElementById('landing-prep-view').classList.remove('hidden');
+            document.getElementById('landing-anim-view').classList.add('hidden');
+            document.getElementById('landing-result-view').classList.add('hidden');
+
+            renderCrew();
+            renderHangar();
+            renderResources();
+            renderScenarios();
+            scrollToSec('briefing');
+        }
+
+        // Initialize Application
+        window.addEventListener('DOMContentLoaded', () => {
+            renderCrew();
+            renderHangar();
+            renderResources();
+            renderScenarios();
+        });
+    </script>
+</body>
+</html>
